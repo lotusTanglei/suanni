@@ -1,0 +1,14 @@
+[models.zhipu_glm4_flash]
+provider = "openai"
+model = "glm-4-flash"
+api_key_env = "OPENAI_API_KEY"
+base_url_env = "OPENAI_BASE_URL"
+
+[roles.host]
+pool = ["zhipu_glm4_flash"]
+
+[roles.participant]
+pool = ["zhipu_glm4_flash"]
+
+[roles.summarizer]
+pool = ["zhipu_glm4_flash"]
