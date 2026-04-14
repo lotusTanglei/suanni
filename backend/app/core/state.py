@@ -6,7 +6,6 @@ from langchain_core.messages import BaseMessage
 class Participant(BaseModel):
     name: str = Field(description="参会者姓名")
     role_description: str = Field(description="参会者的详细身份、立场和专业背景设定")
-    model_name: str = Field(description="该参会者使用的模型配置 key（来自 config/models.toml）", default="zhipu_glm4_flash")
 
 class RecruitmentResult(BaseModel):
     participants: List[Participant] = Field(description="为本次圆桌会议招募的参会者列表（建议3-4人）")
@@ -17,6 +16,7 @@ class HostDecision(BaseModel):
     next_speaker: str = Field(description="下一个发言者的名字。如果是人类，填写 'Human'；如果会议该结束了并产出报告，填写 'FINISH'；否则填写某个参会者的名字。")
 
 class RoundtableState(TypedDict):
+    meeting_id: int
     topic: str
     human_mode: Literal["observer", "participant"]
     max_turns: int
@@ -24,8 +24,10 @@ class RoundtableState(TypedDict):
 
     host_name: str
     host_persona: str
-    host_model_name: str
     participants: List[Participant]
+
+    phase: Literal["statement", "discussion", "summary"]
+    statement_queue: List[str]
 
     messages: Annotated[list[BaseMessage], operator.add]
 

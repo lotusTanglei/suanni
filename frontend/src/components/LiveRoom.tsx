@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Mic, User, Server, Send } from 'lucide-react'
 import { useStore } from '../store/useStore'
+import RoundtableStage from './RoundtableStage'
 
 export default function LiveRoom() {
   const store = useStore()
   const scrollRef = useRef<HTMLDivElement>(null)
   const [humanInput, setHumanInput] = useState('')
+  const activeSpeaker = store.messages.length ? store.messages[store.messages.length - 1]?.speaker : undefined
+
+  const sessionNumericId = useMemo(() => {
+    if (!store.sessionId) return null
+    const n = Number(store.sessionId)
+    return Number.isFinite(n) ? n : null
+  }, [store.sessionId])
 
   // Auto-scroll
   useEffect(() => {
@@ -18,53 +26,144 @@ export default function LiveRoom() {
     }
   }, [store.messages, store.status])
 
-  // Mock SSE connection for demo
   useEffect(() => {
-    if (store.status === 'recruiting') {
-      // Mocking the API flow
-      setTimeout(() => {
-        store.setHostInfo('王总', '犀利直接、注重商业落地')
-        store.setParticipants([
-          { name: '极客小李', role_description: '坚信技术改变世界，代码至上' },
-          { name: '哲学教授', role_description: '从伦理和人类本质思考问题' }
-        ])
-        store.setStatus('discussing')
-        
-        setTimeout(() => {
-          store.addMessage({
-            id: '1', speaker: '王总', role: 'host',
-            content: `大家好，我是王总。今天的议题是：“${store.topic}”。这个问题很现实，我们直接点，先听听技术视角的看法。极客小李，你先说。`,
-            timestamp: new Date().toISOString()
-          })
-          
-          if (store.humanMode === 'participant') {
-            setTimeout(() => {
-              store.setStatus('waiting_human')
-            }, 3000)
-          } else {
-            setTimeout(() => {
-              store.setStatus('summarizing')
-              setTimeout(() => {
-                store.setStatus('finished')
-              }, 2000)
-            }, 3000)
-          }
-        }, 2000)
-      }, 2000)
+    if (!sessionNumericId) return
+
+    let closed = false
+    const es = new EventSource(`/api/meetings/${sessionNumericId}/events?since=0`)
+
+    const fetchSnapshot = async () => {
+      try {
+        const res = await fetch(`/api/meetings/${sessionNumericId}`)
+        const data = await res.json()
+        store.hydrateFromSession(data)
+      } catch {
+      }
     }
-  }, [store.status])
+
+    fetchSnapshot()
+
+    const setMappedStatus = (s: string) => {
+      if (s === 'waiting_human') store.setStatus('waiting_human')
+      else if (s === 'completed') store.setStatus('finished')
+      else if (s === 'recruited') store.setStatus('discussing')
+      else if (s === 'recruiting' || s === 'running') store.setStatus('recruiting')
+      else store.setStatus('discussing')
+    }
+
+    es.addEventListener('status', (e) => {
+      if (closed) return
+      try {
+        const data = JSON.parse((e as MessageEvent).data)
+        if (data?.status) setMappedStatus(String(data.status))
+      } catch {
+      }
+    })
+
+    es.addEventListener('agents', (e) => {
+      if (closed) return
+      try {
+        const data = JSON.parse((e as MessageEvent).data) as { agents?: Array<any> }
+        const agents = data.agents || []
+        const host = agents.find((a) => a.kind === 'host')
+        if (host) {
+          store.setHostInfo(host.name, store.hostPersona, {
+            hostModelName: host.model_key,
+            hostLlmName: host.llm_name,
+            hostPrompt: host.prompt,
+            hostTemperature: host.temperature ? Number(host.temperature) : undefined,
+          })
+        }
+        const participants = agents
+          .filter((a) => a.kind === 'participant')
+          .map((a) => ({
+            name: a.name,
+            role_description: a.role_label || '',
+            model_name: a.model_key,
+            llm_name: a.llm_name,
+            agent_role: a.role_label || '参会者',
+            prompt: a.prompt,
+            temperature: a.temperature ? Number(a.temperature) : undefined,
+          }))
+        store.setParticipants(participants)
+      } catch {
+      }
+    })
+
+    es.addEventListener('message', (e) => {
+      if (closed) return
+      try {
+        const data = JSON.parse((e as MessageEvent).data) as { speaker: string; role: string; content: string; timestamp?: string }
+        const role = data.role === 'host' || data.role === 'human' ? data.role : 'participant'
+        store.addMessage({
+          id: `${Date.now()}-${Math.random()}`,
+          speaker: data.speaker,
+          role,
+          content: data.content,
+          timestamp: data.timestamp || new Date().toISOString(),
+        })
+        if (role === 'host') store.setCurrentTurn(store.messages.filter((m) => m.role === 'host').length + 1)
+      } catch {
+      }
+    })
+
+    es.addEventListener('speaker_change', (e) => {
+      if (closed) return
+      try {
+        const data = JSON.parse((e as MessageEvent).data) as { next_speaker?: string; phase?: string }
+        if (data.phase === 'discussion') store.setStatus('discussing')
+      } catch {
+      }
+    })
+
+    es.addEventListener('report', (e) => {
+      if (closed) return
+      try {
+        const data = JSON.parse((e as MessageEvent).data) as { report?: string }
+        if (data.report) store.setFinalDocument(data.report)
+        store.setStatus('finished')
+      } catch {
+      }
+    })
+
+    es.addEventListener('error', (e) => {
+      if (closed) return
+      try {
+        const data = JSON.parse((e as MessageEvent).data) as { message?: string }
+        store.setError(data.message || '会话运行失败')
+      } catch {
+        store.setError('会话运行失败')
+      }
+      store.setStatus('finished')
+      es.close()
+      closed = true
+    })
+
+    es.onerror = () => {
+      if (closed) return
+      store.setError('SSE 连接中断')
+      es.close()
+      closed = true
+    }
+
+    return () => {
+      es.close()
+      closed = true
+    }
+  }, [sessionNumericId])
 
   const handleHumanSubmit = () => {
     if (!humanInput.trim()) return
-    store.addMessage({
-      id: Date.now().toString(), speaker: 'Human', role: 'human',
-      content: humanInput, timestamp: new Date().toISOString()
-    })
+    if (!sessionNumericId) return
+    const content = humanInput
     setHumanInput('')
-    store.setStatus('summarizing')
-    setTimeout(() => {
-      store.setStatus('finished')
-    }, 2000)
+    fetch(`/api/meetings/${sessionNumericId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    }).catch(() => {
+      store.setError('发送失败')
+    })
   }
 
   return (
@@ -138,6 +237,22 @@ export default function LiveRoom() {
             Turn {store.currentTurn} / {store.maxTurns}
           </div>
           <h3 className="font-display text-xl text-white font-medium line-clamp-1">{store.topic}</h3>
+        </div>
+
+        <div className="p-6 border-b border-white/5 bg-surface/20">
+          <RoundtableStage
+            host={{
+              name: store.hostName,
+              persona: store.hostPersona,
+              modelName: store.hostModelName,
+              llmName: store.hostLlmName,
+              prompt: store.hostPrompt,
+              temperature: store.hostTemperature,
+            }}
+            participants={store.participants}
+            humanMode={store.humanMode}
+            activeSpeaker={activeSpeaker}
+          />
         </div>
 
         {/* Messages */}

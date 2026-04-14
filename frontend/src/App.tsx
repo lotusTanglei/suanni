@@ -2,9 +2,11 @@ import { useStore } from './store/useStore'
 import Lobby from './components/Lobby'
 import LiveRoom from './components/LiveRoom'
 import ReportView from './components/ReportView'
+import LLMManager from './components/LLMManager'
 
 function App() {
   const status = useStore((state) => state.status)
+  const view = useStore((state) => state.view)
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden font-sans">
@@ -16,7 +18,7 @@ function App() {
       </div>
 
       <div className="relative z-10 h-screen w-full flex items-center justify-center p-4 sm:p-8">
-        {status === 'idle' && <Lobby />}
+        {status === 'idle' && (view === 'llms' ? <LLMManager /> : <Lobby />)}
         {(status === 'recruiting' || status === 'discussing' || status === 'waiting_human' || status === 'summarizing') && <LiveRoom />}
         {status === 'finished' && <ReportView />}
       </div>

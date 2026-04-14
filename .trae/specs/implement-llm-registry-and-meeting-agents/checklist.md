@@ -1,0 +1,9 @@
+- [x] LLM Profiles 可创建/更新/删除，且 API 响应不返回明文 api_key
+- [x] 未配置 LLM_KEY_ENCRYPTION_KEY 时，写入 api_key 会失败并返回明确错误
+- [x] 创建会议时可选择多个 LLM Profiles，系统自动选出 1 个主持人并落库 meeting_agents
+- [x] agents_assigned 事件可让前端展示每个角色的 llmName/role/prompt/temperature
+- [x] 每个角色生成发言时上下文来自 DB messages（至少最近 N 条），不会出现“只看到自己”的情况
+- [x] SSE 事件流在会议全流程可用：status/message/speaker_change/report/error
+- [x] 前端新增 LLM 管理页面可在移动端使用，api_key 输入为密码框
+- [x] Lobby 已切换为“选择 LLM 池创建会议”，不再存在手填 BYOK 开关/旧逻辑
+- [x] 前端 pnpm build 通过，后端可启动并跑通一场会议（含 report）

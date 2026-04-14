@@ -1,6 +1,5 @@
 from langgraph.graph import StateGraph, START, END
 from app.core.state import RoundtableState
-from app.agents.recruiter import setup_and_recruit
 from app.agents.host import host_facilitate
 from app.agents.participant import participant_speak
 from app.agents.human import human_speak
@@ -25,15 +24,13 @@ def build_graph() -> StateGraph:
     workflow = StateGraph(RoundtableState)
 
     # 添加节点
-    workflow.add_node("setup_and_recruit", setup_and_recruit)
     workflow.add_node("host_node", host_facilitate)
     workflow.add_node("participant_node", participant_speak)
     workflow.add_node("human_node", human_speak)
     workflow.add_node("generate_document", generate_document)
 
     # 添加边 (流程控制)
-    workflow.add_edge(START, "setup_and_recruit")
-    workflow.add_edge("setup_and_recruit", "host_node")
+    workflow.add_edge(START, "host_node")
 
     # 条件路由：主持人说完后，决定谁接着说
     workflow.add_conditional_edges(

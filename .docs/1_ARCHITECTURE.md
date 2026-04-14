@@ -3,7 +3,7 @@
 ## 1. 技术选型
 
 - **语言**: JavaScript / Python
-- **框架**: 前端 React，后端 LangGraph
+- **框架**: 前端 React/Vite，后端 FastAPI + SSE + LangGraph
 - **包管理器**: 前端 pnpm，后端 pip
 - **Monorepo**: 是 (分为 frontend, backend)
 
@@ -28,12 +28,12 @@
 ## 4. 核心执行流程
 
 **系统入口**:
-- `backend/main.py`: 后端服务入口 (main)
-- `frontend/src/types/index.ts`: 前端类型入口 (main)
+- `backend/app/api/app.py`: 后端 API 入口（FastAPI）
+- `frontend/src/App.tsx`: 前端 UI 入口（React）
 
 **主要数据流与交互**:
-后端的执行路径：从 `setup_and_recruit` 节点流转，经 `host_facilitate` 控场，然后条件路由至 `participant_speak` 或 `human_speak`，最后抵达 `generate_document`。
-前端的执行路径：主要通过 `App.tsx` 挂载，利用 `LiveRoom`, `Lobby`, `ReportView` 组件完成渲染。
+后端的执行路径：通过 `POST /api/meetings` 创建会议，自动选主持人并写入 meeting_agents，随后 runner 后台启动工作流。全程将消息与状态写入 DB，并通过 `GET /api/meetings/{id}/events` 以 SSE 推送给前端。
+前端的执行路径：主要通过 `App.tsx` 挂载，利用 `LLMManager` 管理 LLM Profiles，`Lobby` 选择 LLM 池创建会议，`LiveRoom` 订阅 SSE 驱动圆桌动画与消息流，最终在 `ReportView` 展示总结报告。
 
 ## 5. ADR 快速索引
 

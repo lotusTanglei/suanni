@@ -10,3 +10,8 @@
 - `INIT` 3_ROADMAP.md: 初始化路线图模板
 - `INIT` 4_DECISIONS.md: 初始化 ADR 模板
 - `INIT` 5_CHANGELOG.md: 初始化变更日志模板
+
+## 2026-04-15
+
+- `SYNC` 1_ARCHITECTURE.md: 更新后端入口与数据流（FastAPI + SSE + meeting/llm 管理与执行流）
+- `SYNC` 2_CAPABILITIES.md: 同步新增能力项（LLM Profiles/Meetings API/加密/事件推流/管理页）

@@ -1,1 +1,6 @@
 .docs/users/*/notepad.md
+**/__pycache__/
+*.pyc
+backend/data/
+backend/reports/
+backend/.env
